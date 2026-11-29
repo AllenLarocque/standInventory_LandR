@@ -21,7 +21,7 @@ defineModule(sim, list(
   # init after the LandR modules that make cohortData and pixelGroupMap.
   loadOrder = list(after = c("Biomass_borealDataPrep", "Biomass_core")),
   reqdPkgs = list("data.table", "terra", "SpaDES.core",
-                  "AllenLarocque/integrationSchemas@ad32a551db5adeb0ad5c640e83896e87d1329785 (>= 0.1.0)"),
+                  "AllenLarocque/integrationSchemas@36550efbcc55660da17089c56a44509da4b50535 (>= 0.2.0)"),
   parameters = bindrows(
     defineParameter("inventoryPriority", "numeric", 2, NA, NA,
                     paste("Event priority of the yearly build event. It must run before",
