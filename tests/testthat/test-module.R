@@ -19,3 +19,14 @@ test_that("inventoryInterval = 2 builds in years 1 and 3", {
   sim <- spades(makeSim(list(inventoryInterval = 2)), debug = FALSE)
   expect_equal(buildYears(sim)$years, c(1, 3))
 })
+
+test_that("a fractional inventoryInterval stops in init", {
+  expect_error(spades(makeSim(list(inventoryInterval = 1.5)), debug = FALSE), "whole number")
+})
+
+test_that("a fractional build time stops", {
+  sim <- makeSim()
+  start(sim) <- 1.5
+  end(sim) <- 3
+  expect_error(spades(sim, debug = FALSE), "whole number")
+})

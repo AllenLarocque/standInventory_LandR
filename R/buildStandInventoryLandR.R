@@ -10,11 +10,18 @@
 #'   `integrationSchemas::validateStandInventory()`.
 #' @keywords internal
 buildStandInventoryLandR <- function(cohortData, pixelGroupMap, year) {
-  cd <- data.table::as.data.table(cohortData)[, list(pixelGroup, speciesCode, age, B)]
+  if (length(year) != 1L || is.na(year) || year != round(year))
+    stop("year must be a whole number, got ", format(year))
+  # speciesCode is a factor in LandR: use the character codes so ties follow
+  # C-locale order and not the factor's level order.
+  cd <- data.table::as.data.table(cohortData)[
+    , list(pixelGroup, speciesCode = as.character(speciesCode), age, B)]
+  if (anyNA(cd$B) || anyNA(cd$age))
+    stop("NA in cohortData B or age: cannot build the stand inventory")
   # per species within a pixel group, then the leader: largest summed B, ties to
   # the first code in C-locale order (setorderv sorts characters in the C
   # locale); no random numbers.
-  sp <- cd[, list(B = sum(B)), by = list(pixelGroup, speciesCode)]
+  sp <- cd[, list(B = sum(as.numeric(B))), by = list(pixelGroup, speciesCode)]
   data.table::setorderv(sp, c("pixelGroup", "B", "speciesCode"), c(1L, -1L, 1L))
   lead <- sp[, list(leadingSpecies = speciesCode[1L]), by = pixelGroup]
   grp <- cd[, list(totB = sum(as.numeric(B)),
@@ -32,11 +39,12 @@ buildStandInventoryLandR <- function(cohortData, pixelGroupMap, year) {
     standID = as.integer(pixelGroup),
     year = as.integer(year),
     age = as.numeric(age),
-    leadingSpecies = as.character(leadingSpecies),
-    stratum = NA_character_,
-    curveID = NA_character_,
-    volume = NA_real_
+    leadingSpecies = as.character(leadingSpecies)
   )]
+  # the schema (column order and types) comes from integrationSchemas; the
+  # stratum, curveID and volume columns are filled with NA
+  out <- data.table::rbindlist(list(integrationSchemas::newStandInventory(), out),
+                               use.names = TRUE, fill = TRUE)
   data.table::setorderv(out, "pixelIndex")
   integrationSchemas::validateStandInventory(out, pixelGroupMap)
 }

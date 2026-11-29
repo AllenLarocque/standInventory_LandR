@@ -18,7 +18,7 @@ no row. The result is validated with `integrationSchemas::validateStandInventory
 | `standID` | the pixel group |
 | `year` | the current year (integer) |
 | `age` | biomass-weighted age, `sum(B * age) / sum(B)` over the group's cohorts (unrounded); NA when `sum(B) == 0` |
-| `leadingSpecies` | species with the largest summed `B` in the group; ties go to the first code in C-locale order (no random numbers); NA when `sum(B) == 0` |
+| `leadingSpecies` | species with the largest summed `B` in the group; ties go to the first code in C-locale order (no random numbers; factor `speciesCode` is read as its character codes); NA when `sum(B) == 0` |
 | `stratum`, `curveID`, `volume` | NA |
 
 Partial years are not supported: the inventory always covers the whole map at the

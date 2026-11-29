@@ -2,7 +2,8 @@ defineModule(sim, list(
   name = "standInventory_LandR",
   description = paste(
     "Builds the shared stand inventory (one row per forest pixel: stand ID, age,",
-    "leading species) from LandR cohortData and pixelGroupMap every year, before",
+    "leading species) from LandR cohortData and pixelGroupMap at each build event",
+    "(every inventoryInterval years), before",
     "harvest planners run, in the standInventory schema of integrationSchemas."
   ),
   keywords = c("stand inventory", "LandR", "cohorts", "harvest planning"),
@@ -49,10 +50,15 @@ doEvent.standInventory_LandR <- function(sim, eventTime, eventType) {
   switch(
     eventType,
     init = {
+      iv <- P(sim)$inventoryInterval
+      if (length(iv) != 1L || is.na(iv) || iv < 1 || iv != round(iv))
+        stop("inventoryInterval must be a whole number >= 1, got ", format(iv))
       sim <- scheduleEvent(sim, start(sim), "standInventory_LandR", "build",
                            eventPriority = P(sim)$inventoryPriority)
     },
     build = {
+      if (time(sim) != round(time(sim)))
+        stop("time(sim) must be a whole number at a build event, got ", format(time(sim)))
       sim$standInventory <- buildStandInventoryLandR(sim$cohortData, sim$pixelGroupMap,
                                                      time(sim))
       sim <- scheduleEvent(sim, time(sim) + P(sim)$inventoryInterval,

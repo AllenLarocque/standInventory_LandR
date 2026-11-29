@@ -4,6 +4,7 @@ library(data.table)
 oneGroup <- function(cd, year = 5L) {
   m <- terra::rast(nrows = 2, ncols = 2, xmin = 0, xmax = 2, ymin = 0, ymax = 2,
                    vals = 1, names = "pixelGroup")
+  cd <- data.table::copy(cd)
   cd[, pixelGroup := 1L]
   buildStandInventoryLandR(cd, m, year)
 }
@@ -41,4 +42,27 @@ test_that("ties go to the first code in C-locale order and use no random numbers
   inv <- oneGroup(cd)
   expect_equal(unique(inv$leadingSpecies), "Abie_las")
   expect_identical(.Random.seed, seed)
+})
+
+test_that("a factor speciesCode with non-alphabetical levels ties in C-locale order", {
+  cd <- data.table(speciesCode = factor(c("Pinu_con", "Abie_las"),
+                                        levels = c("Pinu_con", "Abie_las")),
+                   age = c(50L, 50L), B = c(1000L, 1000L))
+  inv <- oneGroup(cd)
+  expect_equal(unique(inv$leadingSpecies), "Abie_las")
+  expect_type(inv$leadingSpecies, "character")
+})
+
+test_that("NA in B or age stops with a clear message", {
+  cd <- data.table(speciesCode = c("Pinu_con", "Abie_las"), age = c(50L, 50L),
+                   B = c(1000L, NA))
+  expect_error(oneGroup(cd), "NA in cohortData")
+  cd <- data.table(speciesCode = c("Pinu_con", "Abie_las"), age = c(50L, NA),
+                   B = c(1000L, 10L))
+  expect_error(oneGroup(cd), "NA in cohortData")
+})
+
+test_that("a fractional year stops", {
+  cd <- data.table(speciesCode = "Pinu_con", age = 50L, B = 1000L)
+  expect_error(oneGroup(cd, year = 1.5), "whole number")
 })

@@ -8,7 +8,7 @@ landscape <- function() {
   cohortData <- data.table::data.table(
     pixelGroup = c(1L, 1L, 2L, 3L),
     ecoregionGroup = factor(rep("1_01", 4L)),
-    speciesCode = c("Pinu_con", "Pice_gla", "Pinu_con", "Pice_gla"),
+    speciesCode = factor(c("Pinu_con", "Pice_gla", "Pinu_con", "Pice_gla")),
     age = c(60L, 30L, 100L, 20L),
     B = c(6000L, 2000L, 9000L, 0L)
   )
