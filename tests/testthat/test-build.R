@@ -144,3 +144,15 @@ test_that("updateLastDisturbance with year judges only that year's rows", {
   expect_equal(updateLastDisturbance(NULL, a, landscapeB(), 1, year = 3),
                data.table(pixelIndex = 9L, year = 3L))
 })
+
+test_that("updateLastDisturbance: standReplacingTypes counts by severity, also with no biomass", {
+  B <- c(8000, 0)
+  a <- appliedRows(3, c(1, 2), c(100, 0), severity = 1)
+  a[, type := "wildfire"]
+  expect_identical(nrow(updateLastDisturbance(NULL, a, B, 1)), 0L)
+  rec <- updateLastDisturbance(NULL, a, B, 1, standReplacingTypes = "wildfire")
+  expect_identical(rec$pixelIndex, 1:2)
+  expect_identical(rec$year, c(3L, 3L))
+  expect_error(updateLastDisturbance(NULL, a[, -"type"], B, 1, standReplacingTypes = "wildfire"),
+               "type")
+})

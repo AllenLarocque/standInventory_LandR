@@ -164,3 +164,20 @@ test_that("disturbanceSeverityMin outside (0, 1] stops in init", {
   expect_error(spades(makeSim(list(disturbanceSeverityMin = 0)), debug = FALSE), "disturbanceSeverityMin")
   expect_error(spades(makeSim(list(disturbanceSeverityMin = 1.2)), debug = FALSE), "disturbanceSeverityMin")
 })
+
+test_that("standReplacingTypes: a fire after the year's biomass fell still resets", {
+  # pixel 9 had 9000 at the year-2 inventory; the fire (after growth and
+  # mortality) removed 8500, all that was left, read at year 3
+  fire <- appliedRows(2, 9, 8500, severity = 1)
+  fire[, type := "wildfire"]
+  invs <- stepRun(list("3" = fire))
+  expect_true(all(is.na(ysd(invs, 9))))          # default: the ratio rule, no reset
+  invs <- stepRun(list("3" = fire), params = list(standReplacingTypes = "wildfire"))
+  expect_equal(unname(ysd(invs, 9)), c(NA, NA, 1L, 2L))
+  # another type, or a partial severity, does not count by type
+  invs <- stepRun(list("3" = fire), params = list(standReplacingTypes = "MPB"))
+  expect_true(all(is.na(ysd(invs, 9))))
+  part <- data.table::copy(fire)[, severity := 0.5]
+  invs <- stepRun(list("3" = part), params = list(standReplacingTypes = "wildfire"))
+  expect_true(all(is.na(ysd(invs, 9))))
+})

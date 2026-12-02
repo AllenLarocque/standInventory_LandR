@@ -42,6 +42,15 @@ default, 1, only stand-replacing disturbances count: a thinning, or a cut that
 removes one species or one cohort but leaves others, does not reset the clock.
 Pixels with no biomass do not count.
 
+`standReplacingTypes` (default: none) names disturbance types whose rows count
+by their `severity` instead: a pixel with such a row of severity at least
+`disturbanceSeverityMin` counts as disturbed that year, whatever the biomass
+ratio. Use it for rows that remove a whole pixel at a time other than the
+apply step, for example `"wildfire"` rows from `disturbanceApply_LandR`'s fire
+event: that event runs after the year's growth and mortality, so a stand whose
+biomass fell during the year loses less biomass in the fire than it had at
+the inventory, and the ratio rule would not count the fire.
+
 The module keeps each pixel's latest counted year between events. At the
 `recordDisturbance` event of year `t` only rows of year `t - 1` (judged against
 the biomass kept at year `t - 1`) and of year `t` (against the biomass now) are
@@ -65,6 +74,7 @@ in the run.
 |---|---|---|
 | `inventoryPriority` | 2 | event priority of the build event |
 | `inventoryInterval` | 1 | years between builds |
+| `standReplacingTypes` | `character(0)` | disturbance types whose rows reset `yearsSinceDisturbance` by their `severity` (see above) |
 | `disturbanceSeverityMin` | 1 | share of a pixel's biomass that must be removed in one year to reset its `yearsSinceDisturbance`; must be > 0 and <= 1 |
 | `.useCache` | FALSE | not used by events |
 
