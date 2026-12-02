@@ -2,7 +2,8 @@ defineModule(sim, list(
   name = "standInventory_LandR",
   description = paste(
     "Builds the shared stand inventory (one row per forest pixel: stand ID, age,",
-    "leading species) from LandR cohortData and pixelGroupMap at each build event",
+    "years since disturbance, leading species) from LandR cohortData and",
+    "pixelGroupMap, and the applied disturbance rows, at each build event",
     "(every inventoryInterval years), before",
     "harvest planners run, in the standInventory schema of integrationSchemas."
   ),
@@ -12,7 +13,7 @@ defineModule(sim, list(
            email = "38874024+AllenLarocque@users.noreply.github.com")
   ),
   childModules = character(0),
-  version = list(standInventory_LandR = "0.0.1"),
+  version = list(standInventory_LandR = "0.0.2"),
   spatialExtent = terra::ext(rep(0, 4)),
   timeframe = as.POSIXlt(c(NA, NA)),
   timeunit = "year",
@@ -21,13 +22,17 @@ defineModule(sim, list(
   # init after the LandR modules that make cohortData and pixelGroupMap.
   loadOrder = list(after = c("Biomass_borealDataPrep", "Biomass_core")),
   reqdPkgs = list("data.table", "terra", "SpaDES.core",
-                  "AllenLarocque/integrationSchemas@36550efbcc55660da17089c56a44509da4b50535 (>= 0.2.0)"),
+                  "AllenLarocque/integrationSchemas@ade0c04fc75f1fd20d6475f02e93b2a245fd1b68 (>= 0.3.0)"),
   parameters = bindrows(
     defineParameter("inventoryPriority", "numeric", 2, NA, NA,
                     paste("Event priority of the yearly build event. It must run before",
                           "the harvest planners (for example 2.5).")),
     defineParameter("inventoryInterval", "numeric", 1, 1, NA,
                     "Years between builds (the first build is at the start year)."),
+    defineParameter("disturbanceSeverityMin", "numeric", 1, 0, 1,
+                    paste("Applied disturbance rows with severity >= this value (in (0, 1])",
+                          "reset a pixel's yearsSinceDisturbance; the default 1 counts",
+                          "stand-replacing disturbances only.")),
     defineParameter(".useCache", "logical", FALSE, NA, NA,
                     "Should caching of events or .inputObjects be used? Not used by events.")
   ),
@@ -37,6 +42,12 @@ defineModule(sim, list(
                  sourceURL = NA),
     expectsInput("pixelGroupMap", "SpatRaster",
                  desc = "Map of pixel groups (cells key into cohortData$pixelGroup).",
+                 sourceURL = NA),
+    expectsInput("appliedDisturbances", "data.table",
+                 desc = paste("Optional. The latest year's applied disturbance rows (at least",
+                              "year, pixelIndex and severity), as written by an apply module.",
+                              "Read at each build event to keep each pixel's last disturbance year;",
+                              "when absent, yearsSinceDisturbance stays NA."),
                  sourceURL = NA)
   ),
   outputObjects = bindrows(
@@ -50,6 +61,11 @@ doEvent.standInventory_LandR <- function(sim, eventTime, eventType) {
   switch(
     eventType,
     init = {
+      sm <- P(sim)$disturbanceSeverityMin
+      if (length(sm) != 1L || is.na(sm) || sm <= 0 || sm > 1)
+        stop("disturbanceSeverityMin must be in (0, 1], got ", format(sm))
+      mod$lastDisturbance <- NULL
+      mod$absorbedYears <- integer(0)
       iv <- P(sim)$inventoryInterval
       if (length(iv) != 1L || is.na(iv) || iv < 1 || iv != round(iv))
         stop("inventoryInterval must be a whole number >= 1, got ", format(iv))
@@ -59,8 +75,14 @@ doEvent.standInventory_LandR <- function(sim, eventTime, eventType) {
     build = {
       if (time(sim) != round(time(sim)))
         stop("time(sim) must be a whole number at a build event, got ", format(time(sim)))
+      st <- updateLastDisturbance(mod$lastDisturbance, sim$appliedDisturbances,
+                                  P(sim)$disturbanceSeverityMin, time(sim),
+                                  absorbedYears = mod$absorbedYears)
+      mod$lastDisturbance <- st$lastDisturbance
+      mod$absorbedYears <- st$absorbedYears
       sim$standInventory <- buildStandInventoryLandR(sim$cohortData, sim$pixelGroupMap,
-                                                     time(sim))
+                                                     time(sim),
+                                                     lastDisturbance = mod$lastDisturbance)
       sim <- scheduleEvent(sim, time(sim) + P(sim)$inventoryInterval,
                            "standInventory_LandR", "build",
                            eventPriority = P(sim)$inventoryPriority)

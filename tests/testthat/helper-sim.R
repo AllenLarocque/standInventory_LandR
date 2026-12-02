@@ -37,3 +37,15 @@ local({
   root <- normalizePath(testthat::test_path("..", ".."), mustWork = TRUE)
   source(file.path(root, "R", "buildStandInventoryLandR.R"), local = FALSE)
 })
+
+# Applied disturbance rows (the columns read here: year, pixelIndex, severity).
+appliedRows <- function(year, pixelIndex, severity) {
+  data.table::data.table(year = as.integer(year), pixelIndex = as.integer(pixelIndex),
+                         severity = as.numeric(severity), stage = "applied")
+}
+
+local({
+  root <- normalizePath(testthat::test_path("..", ".."), mustWork = TRUE)
+  f <- file.path(root, "R", "lastDisturbance.R")
+  if (file.exists(f)) source(f, local = FALSE)
+})
