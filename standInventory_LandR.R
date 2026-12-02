@@ -13,7 +13,7 @@ defineModule(sim, list(
            email = "38874024+AllenLarocque@users.noreply.github.com")
   ),
   childModules = character(0),
-  version = list(standInventory_LandR = "0.0.2"),
+  version = list(standInventory_LandR = "0.1.0"),
   spatialExtent = terra::ext(rep(0, 4)),
   timeframe = as.POSIXlt(c(NA, NA)),
   timeunit = "year",
@@ -34,6 +34,13 @@ defineModule(sim, list(
                           "removed from it that year is at least this share of its total",
                           "biomass before the disturbance. Must be > 0 and <= 1; the default 1",
                           "counts stand-replacing disturbances only.")),
+    defineParameter("standReplacingTypes", "character", character(0), NA, NA,
+                    paste("Disturbance types whose applied rows reset yearsSinceDisturbance",
+                          "by their severity (>= disturbanceSeverityMin) instead of the",
+                          "removed share of the pixel's biomass, e.g. 'wildfire' rows that",
+                          "remove every cohort of a pixel after that year's growth and",
+                          "mortality, when the removed biomass can be less than the",
+                          "biomass at the inventory. Default: none.")),
     defineParameter(".useCache", "logical", FALSE, NA, NA,
                     "Should caching of events or .inputObjects be used? Not used by events.")
   ),
@@ -112,11 +119,13 @@ RecordDisturbance <- function(sim) {
   a <- sim$appliedDisturbances
   if (!is.null(a) && NROW(a) > 0L) {
     sev <- P(sim)$disturbanceSeverityMin
+    srt <- P(sim)$standReplacingTypes
     snap <- mod$pixelBSnapshot
     if (!is.null(snap) && identical(snap$year, yr - 1L))
       mod$lastDisturbance <- updateLastDisturbance(mod$lastDisturbance, a, snap$B, sev,
-                                                   year = yr - 1L)
-    mod$lastDisturbance <- updateLastDisturbance(mod$lastDisturbance, a, bNow, sev, year = yr)
+                                                   year = yr - 1L, standReplacingTypes = srt)
+    mod$lastDisturbance <- updateLastDisturbance(mod$lastDisturbance, a, bNow, sev, year = yr,
+                                                 standReplacingTypes = srt)
   }
   mod$pixelBSnapshot <- list(year = yr, B = bNow)
   mod$recordedYear <- yr
