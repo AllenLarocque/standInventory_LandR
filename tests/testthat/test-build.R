@@ -138,3 +138,9 @@ test_that("updateLastDisturbance with NULL or zero rows changes nothing; bad row
   expect_error(updateLastDisturbance(NULL, appliedRows(1, NA, 10), B, 1), "NA")
   expect_error(updateLastDisturbance(NULL, appliedRows(1, 17, 10), B, 1), "pixelIndex")
 })
+
+test_that("updateLastDisturbance with year judges only that year's rows", {
+  a <- appliedRows(c(2, 3), c(1, 9), c(8000, 9000))
+  expect_equal(updateLastDisturbance(NULL, a, landscapeB(), 1, year = 3),
+               data.table(pixelIndex = 9L, year = 3L))
+})

@@ -21,7 +21,8 @@ pixelBiomass <- function(cohortData, pixelGroupMap) {
 #' rows of that year; one row per cohort hit) divided by its total biomass
 #' before the disturbance (`pixelB`) is at least `severityMin` (within 1e-9).
 #' Pixels with no biomass in `pixelB` do not count. The record keeps the latest
-#' counted year per pixel, so reading the same rows twice changes nothing.
+#' counted year per pixel, so reading the same rows again with the same
+#' `pixelB` changes nothing.
 #'
 #' @param lastDisturbance `data.table(pixelIndex, year)` or `NULL` (no record).
 #' @param applied Applied disturbance rows (columns `year`, `pixelIndex`,
@@ -29,10 +30,13 @@ pixelBiomass <- function(cohortData, pixelGroupMap) {
 #' @param pixelB Total biomass (g/m2) of each pixel before these disturbances,
 #'   as from `pixelBiomass()`.
 #' @param severityMin Share of the pixel's biomass, in (0, 1].
+#' @param year Optional: judge only the rows of this year (others are ignored);
+#'   `NULL` judges all rows against the same `pixelB`.
 #' @return `data.table(pixelIndex, year)`, both integer, one row per pixel,
 #'   ordered by pixelIndex.
 #' @keywords internal
-updateLastDisturbance <- function(lastDisturbance, applied, pixelB, severityMin) {
+updateLastDisturbance <- function(lastDisturbance, applied, pixelB, severityMin,
+                                  year = NULL) {
   rec <- if (is.null(lastDisturbance)) {
     data.table::data.table(pixelIndex = integer(0), year = integer(0))
   } else {
@@ -50,6 +54,10 @@ updateLastDisturbance <- function(lastDisturbance, applied, pixelB, severityMin)
       stop("appliedDisturbances has NA in year or pixelIndex")
     if (any(a$pixelIndex < 1L | a$pixelIndex > length(pixelB)))
       stop("appliedDisturbances has a pixelIndex outside the map")
+    if (!is.null(year)) {
+      onlyYear <- as.integer(year)
+      a <- a[a$year == onlyYear]
+    }
     px <- a[, list(removedB = sum(removedB, na.rm = TRUE)), by = list(year, pixelIndex)]
     px[, B := pixelB[pixelIndex]]
     hit <- px[B > 0 & removedB / B >= severityMin - 1e-9, list(pixelIndex, year)]

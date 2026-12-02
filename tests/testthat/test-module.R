@@ -99,6 +99,29 @@ test_that("a whole-pixel cut sets 0 that year and counts up; seen twice counts o
   for (i in invs) integrationSchemas::validateStandInventory(i, landscape()$pixelGroupMap)
 })
 
+test_that("a stale table is judged against the biomass before its cut, not after", {
+  # a 5000/8000 cut on pixel 1 in year 2 (no reset); the table stays in the simList
+  # while pixel 1's B drops to 3000, so 5000/3000 would wrongly reset it
+  sim <- makeSim(end = 1)
+  sim <- spades(sim, debug = FALSE)
+  sim$appliedDisturbances <- appliedRows(2, c(1, 1), c(3000, 2000))
+  end(sim) <- 2
+  sim <- spades(sim, debug = FALSE)
+  expect_true(is.na(sim$standInventory[pixelIndex == 1, yearsSinceDisturbance]))
+  # pixel 1 gets its own group 5 with 3000 of B
+  pgm <- sim$pixelGroupMap
+  v <- terra::values(pgm, mat = FALSE); v[1] <- 5; terra::values(pgm) <- v
+  sim$pixelGroupMap <- pgm
+  sim$cohortData <- rbind(sim$cohortData,
+                          data.table(pixelGroup = 5L, ecoregionGroup = factor("1_01"),
+                                     speciesCode = factor("Pinu_con"), age = 60L, B = 3000L))
+  for (yr in 3:5) {
+    end(sim) <- yr
+    sim <- spades(sim, debug = FALSE)
+    expect_true(is.na(sim$standInventory[pixelIndex == 1, yearsSinceDisturbance]), info = paste("year", yr))
+  }
+})
+
 test_that("mixed pixel: a thinning plus one small cohort removed, or all pine removed, do not reset", {
   invs <- stepRun(list("2" = appliedRows(2, c(1, 1, 2), c(3000, 2000, 6000), c(0.5, 1, 1))))
   expect_true(all(is.na(ysd(invs, 1))))

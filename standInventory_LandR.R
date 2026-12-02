@@ -66,7 +66,7 @@ doEvent.standInventory_LandR <- function(sim, eventTime, eventType) {
       if (length(sm) != 1L || is.na(sm) || sm <= 0 || sm > 1)
         stop("disturbanceSeverityMin must be in (0, 1], got ", format(sm))
       mod$lastDisturbance <- NULL
-      mod$pixelB <- NULL
+      mod$pixelBSnapshot <- NULL
       mod$recordedYear <- NA_integer_
       iv <- P(sim)$inventoryInterval
       if (length(iv) != 1L || is.na(iv) || iv < 1 || iv != round(iv))
@@ -99,26 +99,26 @@ doEvent.standInventory_LandR <- function(sim, eventTime, eventType) {
 
 # Updates the module's record of each pixel's last disturbance year from
 # sim$appliedDisturbances, once per year (the build and recordDisturbance events
-# share a priority, so either may come first). Rows of earlier years are judged
-# against the pixel biomass kept at the previous call (taken before that year's
-# apply step), rows of this year against the biomass now; later rows are left.
+# share a priority, so either may come first). Rows of the previous year are
+# judged against the pixel biomass kept at the previous year's call (taken before
+# that year's apply step), and only when that snapshot exists; rows of this year
+# against the biomass now (before this year's apply step). Older and later rows
+# are ignored, so a table still present in later years cannot be re-judged
+# against post-cut biomass.
 RecordDisturbance <- function(sim) {
   yr <- as.integer(time(sim))
   if (identical(mod$recordedYear, yr)) return(invisible(sim))
   bNow <- pixelBiomass(sim$cohortData, sim$pixelGroupMap)
   a <- sim$appliedDisturbances
   if (!is.null(a) && NROW(a) > 0L) {
-    a <- data.table::as.data.table(a)
-    if (!"year" %in% names(a)) stop("appliedDisturbances lacks column(s): year")
     sev <- P(sim)$disturbanceSeverityMin
-    bPrev <- if (is.null(mod$pixelB)) bNow else mod$pixelB
-    ay <- as.integer(a$year)
-    mod$lastDisturbance <- updateLastDisturbance(mod$lastDisturbance, a[is.na(ay) | ay < yr],
-                                                 bPrev, sev)
-    mod$lastDisturbance <- updateLastDisturbance(mod$lastDisturbance, a[!is.na(ay) & ay == yr],
-                                                 bNow, sev)
+    snap <- mod$pixelBSnapshot
+    if (!is.null(snap) && identical(snap$year, yr - 1L))
+      mod$lastDisturbance <- updateLastDisturbance(mod$lastDisturbance, a, snap$B, sev,
+                                                   year = yr - 1L)
+    mod$lastDisturbance <- updateLastDisturbance(mod$lastDisturbance, a, bNow, sev, year = yr)
   }
-  mod$pixelB <- bNow
+  mod$pixelBSnapshot <- list(year = yr, B = bNow)
   mod$recordedYear <- yr
   invisible(sim)
 }

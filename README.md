@@ -35,13 +35,18 @@ Severity is judged per pixel. A pixel counts as disturbed in year `t` when the
 biomass removed from it in `t` (the sum of `removedB` over its rows) divided by
 its total biomass before the disturbance is at least `disturbanceSeverityMin`
 (within 1e-9). The total biomass is the pixel's summed cohort `B` kept at the
-`recordDisturbance` event of year `t`, which runs before the apply step. With the
+`recordDisturbance` event of year `t`, which runs before the apply step. The
+apply step must therefore run after `inventoryPriority`; otherwise this year's rows
+are judged against post-cut biomass. With the
 default, 1, only stand-replacing disturbances count: a thinning, or a cut that
 removes one species or one cohort but leaves others, does not reset the clock.
 Pixels with no biomass do not count.
 
-The module keeps each pixel's latest counted year between events. Reading the
-same rows twice changes nothing. Pixels with no inventory row (no cohorts) keep
+The module keeps each pixel's latest counted year between events. At the
+`recordDisturbance` event of year `t` only rows of year `t - 1` (judged against
+the biomass kept at year `t - 1`) and of year `t` (against the biomass now) are
+read; older rows are ignored, so a table that stays in the simList is not judged
+again against post-cut biomass. Pixels with no inventory row (no cohorts) keep
 their record, which applies when they re-enter the inventory.
 
 The apply step runs after the build in the same year (priority 3 > 2), so a
