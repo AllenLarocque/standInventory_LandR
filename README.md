@@ -18,8 +18,40 @@ no row. The result is validated with `integrationSchemas::validateStandInventory
 | `standID` | the pixel group |
 | `year` | the current year (integer) |
 | `age` | biomass-weighted age, `sum(B * age) / sum(B)` over the group's cohorts (unrounded); NA when `sum(B) == 0` |
+| `yearsSinceDisturbance` | build year minus the pixel's last counted disturbance year (integer); NA when none has been recorded since the run started (see below) |
 | `leadingSpecies` | species with the largest summed `B` in the group; ties go to the first code in C-locale order (no random numbers; factor `speciesCode` is read as its character codes); NA when `sum(B) == 0` |
 | `stratum`, `curveID`, `volume` | NA |
+
+### Years since disturbance
+
+Every year, in a `recordDisturbance` event at `inventoryPriority`, the module
+reads `sim$appliedDisturbances` when it exists: the latest year's applied rows of
+a disturbance table (columns `year`, `pixelIndex`, `removedB`; one row per cohort
+hit), as written by an apply module such as `disturbanceApply_LandR`. This runs
+every year whatever `inventoryInterval` is, so no year's table is missed; the
+build event only reads the record.
+
+Severity is judged per pixel. A pixel counts as disturbed in year `t` when the
+biomass removed from it in `t` (the sum of `removedB` over its rows) divided by
+its total biomass before the disturbance is at least `disturbanceSeverityMin`
+(within 1e-9). The total biomass is the pixel's summed cohort `B` kept at the
+`recordDisturbance` event of year `t`, which runs before the apply step. The
+apply step must therefore run after `inventoryPriority`; otherwise this year's rows
+are judged against post-cut biomass. With the
+default, 1, only stand-replacing disturbances count: a thinning, or a cut that
+removes one species or one cohort but leaves others, does not reset the clock.
+Pixels with no biomass do not count.
+
+The module keeps each pixel's latest counted year between events. At the
+`recordDisturbance` event of year `t` only rows of year `t - 1` (judged against
+the biomass kept at year `t - 1`) and of year `t` (against the biomass now) are
+read; older rows are ignored, so a table that stays in the simList is not judged
+again against post-cut biomass. Pixels with no inventory row (no cohorts) keep
+their record, which applies when they re-enter the inventory.
+
+The apply step runs after the build in the same year (priority 3 > 2), so a
+stand-replacing disturbance applied in year `t` first shows at the build of year
+`t + 1`, as `1`, and counts up by one each year after that.
 
 Partial years are not supported: the inventory always covers the whole map at the
 build year.
@@ -29,7 +61,12 @@ in the run.
 
 ## Parameters
 
-`inventoryPriority` (2), `inventoryInterval` (1), `.useCache` (FALSE).
+| Parameter | Default | Meaning |
+|---|---|---|
+| `inventoryPriority` | 2 | event priority of the build event |
+| `inventoryInterval` | 1 | years between builds |
+| `disturbanceSeverityMin` | 1 | share of a pixel's biomass that must be removed in one year to reset its `yearsSinceDisturbance`; must be > 0 and <= 1 |
+| `.useCache` | FALSE | not used by events |
 
 ## Tests
 
