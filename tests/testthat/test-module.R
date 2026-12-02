@@ -48,45 +48,93 @@ stepRun <- function(applied, params = list(), end = 4) {
 ysd <- function(invs, pix) vapply(invs, function(i) i[pixelIndex == pix, yearsSinceDisturbance],
                                   integer(1))
 
-test_that("without appliedDisturbances, yearsSinceDisturbance is NA (defaults unchanged)", {
+test_that("defaults: the pre-existing columns equal a fixed table and the new one is NA", {
   sim <- spades(makeSim(), debug = FALSE)
+  expected <- data.table(
+    pixelIndex = 1:13, standID = c(rep(1L, 8), rep(2L, 4), 3L), year = 3L,
+    age = c(rep(52.5, 8), rep(100, 4), NA), leadingSpecies = c(rep("Pinu_con", 12), NA),
+    stratum = NA_character_, curveID = NA_character_, volume = NA_real_)
+  cols <- setdiff(names(sim$standInventory), "yearsSinceDisturbance")
+  expect_equal(sim$standInventory[, ..cols], expected[, ..cols])
   expect_true(all(is.na(sim$standInventory$yearsSinceDisturbance)))
-  ls <- landscape()
-  ref <- buildStandInventoryLandR(ls$cohortData, ls$pixelGroupMap, 3)
-  expect_identical(sim$standInventory, ref)
 })
 
-test_that("a severity-1 row sets 0 that year and counts up after; seen twice counts once", {
-  # the year-2 table stays in the simList (not replaced) through years 3 and 4
-  invs <- stepRun(list("2" = appliedRows(2, c(1, 9), c(1, 0.5))))
+test_that("recordDisturbance runs every year at the inventory priority", {
+  sim <- spades(makeSim(list(inventoryInterval = 2)), debug = FALSE)
+  cd <- as.data.frame(completed(sim))
+  r <- cd[cd$eventType == "recordDisturbance", ]
+  expect_equal(r$eventTime, 1:3)
+  expect_true(all(r$eventPriority == 2))
+})
+
+test_that("production order: a clearcut applied after the build of year 2 shows 1 in year 3", {
+  sim <- makeProductionSim(list("2" = appliedRows(2, c(1, 9), c(8000, 4500))), end = 1)
+  invs <- list()
+  for (yr in 1:5) {
+    end(sim) <- yr
+    sim <- spades(sim, debug = FALSE)
+    invs[[as.character(yr)]] <- data.table::copy(sim$standInventory)
+    integrationSchemas::validateStandInventory(invs[[as.character(yr)]],
+                                               landscape()$pixelGroupMap)
+  }
+  expect_equal(unname(ysd(invs, 1)), c(NA, NA, 1L, 2L, 3L))
+  expect_true(all(is.na(ysd(invs, 9))))     # half the B removed: no reset at the default
+})
+
+test_that("inventoryInterval = 2: a cut whose table is replaced before the next build counts", {
+  # year 1's rows are replaced by year 2's (empty) table before the build of year 3
+  sim <- spades(makeProductionSim(list("1" = appliedRows(1, 1, 8000)),
+                                  params = list(inventoryInterval = 2), end = 3), debug = FALSE)
+  expect_equal(nrow(sim$appliedDisturbances), 0L)
+  expect_equal(sim$standInventory[pixelIndex == 1, yearsSinceDisturbance], 2L)
+})
+
+test_that("a whole-pixel cut sets 0 that year and counts up; seen twice counts once", {
+  invs <- stepRun(list("2" = appliedRows(2, c(1, 1, 9), c(6000, 2000, 4500))))
   expect_equal(unname(ysd(invs, 1)), c(NA, 0L, 1L, 2L))
-  expect_true(all(is.na(ysd(invs, 9))))     # partial: no reset at the default
-  invs <- stepRun(list("2" = appliedRows(2, c(1, 9), c(1, 0.5)),
-                       "3" = appliedRows(2, 1, 1)))  # year-2 rows again: not counted twice
+  expect_true(all(is.na(ysd(invs, 9))))     # half the B: no reset at the default
+  invs <- stepRun(list("2" = appliedRows(2, c(1, 1), c(6000, 2000)),
+                       "3" = appliedRows(2, c(1, 1), c(6000, 2000))))  # year-2 rows again
   expect_equal(unname(ysd(invs, 1)), c(NA, 0L, 1L, 2L))
   for (i in invs) integrationSchemas::validateStandInventory(i, landscape()$pixelGroupMap)
 })
 
-test_that("disturbanceSeverityMin = 0.4 lets a severity-0.5 row reset", {
-  invs <- stepRun(list("2" = appliedRows(2, c(1, 9), c(1, 0.5)),
-                       "4" = appliedRows(4, 1, 1)),
+test_that("mixed pixel: a thinning plus one small cohort removed, or all pine removed, do not reset", {
+  invs <- stepRun(list("2" = appliedRows(2, c(1, 1, 2), c(3000, 2000, 6000), c(0.5, 1, 1))))
+  expect_true(all(is.na(ysd(invs, 1))))
+  expect_true(all(is.na(ysd(invs, 2))))
+})
+
+test_that("disturbanceSeverityMin = 0.4 lets a half-B cut reset", {
+  invs <- stepRun(list("2" = appliedRows(2, c(1, 9), c(8000, 4500)),
+                       "4" = appliedRows(4, 1, 8000)),
                   params = list(disturbanceSeverityMin = 0.4))
   expect_equal(unname(ysd(invs, 9)), c(NA, 0L, 1L, 2L))
   expect_equal(unname(ysd(invs, 1)), c(NA, 0L, 1L, 0L))
 })
 
+test_that("a later partial cut on a clearcut pixel keeps the clock counting", {
+  invs <- stepRun(list("2" = appliedRows(2, 1, 8000), "4" = appliedRows(4, 1, 2000)))
+  expect_equal(unname(ysd(invs, 1)), c(NA, 0L, 1L, 2L))
+})
+
 test_that("a pixel without cohorts keeps its record until it re-enters", {
-  ls <- landscape()
   sim <- makeSim(end = 1)
-  sim$appliedDisturbances <- appliedRows(1, 16, 1)
+  sim$appliedDisturbances <- appliedRows(1, 1, 8000)
   end(sim) <- 2
   sim <- spades(sim, debug = FALSE)
-  expect_false(16L %in% sim$standInventory$pixelIndex)
-  cd <- data.table::copy(sim$cohortData)
-  sim$cohortData <- rbind(cd, cd[pixelGroup == 2L][, pixelGroup := 4L])
+  # pixel 1 leaves the inventory (pixel group 0), then comes back as group 1
+  pgm <- sim$pixelGroupMap
+  v <- terra::values(pgm, mat = FALSE); v[1] <- 0; terra::values(pgm) <- v
+  sim$pixelGroupMap <- pgm
+  end(sim) <- 3
+  sim <- spades(sim, debug = FALSE)
+  expect_false(1L %in% sim$standInventory$pixelIndex)
+  v[1] <- 1; terra::values(pgm) <- v
+  sim$pixelGroupMap <- pgm
   end(sim) <- 4
   sim <- spades(sim, debug = FALSE)
-  expect_equal(sim$standInventory[pixelIndex == 16, yearsSinceDisturbance], 3L)
+  expect_equal(sim$standInventory[pixelIndex == 1, yearsSinceDisturbance], 3L)
 })
 
 test_that("disturbanceSeverityMin outside (0, 1] stops in init", {

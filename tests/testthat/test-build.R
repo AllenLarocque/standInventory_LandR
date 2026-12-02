@@ -96,32 +96,45 @@ test_that("a record after the build year stops", {
                "after the build year")
 })
 
-test_that("updateLastDisturbance keeps the latest qualifying year per pixel", {
-  st <- updateLastDisturbance(NULL, appliedRows(3, c(1, 1, 2, 3), c(1, 0.2, 0.5, 1)),
-                              severityMin = 1, year = 4)
-  expect_equal(st$lastDisturbance, data.table(pixelIndex = c(1L, 3L), year = c(3L, 3L)))
-  expect_equal(st$absorbedYears, 3L)
-  # the same table again is not counted twice; a new year moves the record on
-  st2 <- updateLastDisturbance(st$lastDisturbance, appliedRows(3, 2, 1), 1, 5,
-                               absorbedYears = st$absorbedYears)
-  expect_identical(st2$lastDisturbance, st$lastDisturbance)
-  st3 <- updateLastDisturbance(st$lastDisturbance, appliedRows(5, c(1, 2), c(1, 0.4)), 0.4, 5,
-                               absorbedYears = st$absorbedYears)
-  expect_equal(st3$lastDisturbance, data.table(pixelIndex = 1:3, year = c(5L, 5L, 3L)))
-  expect_equal(st3$absorbedYears, c(3L, 5L))
+test_that("pixelBiomass sums B per pixel, 0 where there are no cohorts", {
+  ls <- landscape()
+  expect_equal(pixelBiomass(ls$cohortData, ls$pixelGroupMap), landscapeB())
 })
 
-test_that("updateLastDisturbance leaves rows after the build year for later", {
-  st <- updateLastDisturbance(NULL, appliedRows(6, 1, 1), 1, year = 5)
-  expect_equal(nrow(st$lastDisturbance), 0L)
-  expect_equal(st$absorbedYears, integer(0))
+test_that("a pixel counts when the B removed from it reaches disturbanceSeverityMin", {
+  B <- landscapeB()
+  # pixel 1 (8000): Pinu_con 6000 thinned 0.5 (3000) + Pice_gla 2000 removed whole (a
+  # severity-1 row): 5000 / 8000; pixel 2: all pine removed by a severity-1 row
+  # (6000 / 8000); pixel 3: whole-pixel clearcut (6000 + 2000); pixel 9: 9000 of 9000
+  a <- appliedRows(3, c(1, 1, 2, 3, 3, 9), c(3000, 2000, 6000, 6000, 2000, 9000),
+                   c(0.5, 1, 1, 1, 1, 1))
+  rec <- updateLastDisturbance(NULL, a, B, severityMin = 1)
+  expect_equal(rec, data.table(pixelIndex = c(3L, 9L), year = c(3L, 3L)))
+  rec <- updateLastDisturbance(NULL, a, B, severityMin = 0.6)
+  expect_equal(rec$pixelIndex, c(1L, 2L, 3L, 9L))
+  # tolerance: removed B a hair under the total still counts as 1
+  rec <- updateLastDisturbance(NULL, appliedRows(3, 9, 9000 * (1 - 1e-12)), B, 1)
+  expect_equal(rec$pixelIndex, 9L)
 })
 
-test_that("updateLastDisturbance with NULL or zero applied rows changes nothing", {
-  st <- updateLastDisturbance(NULL, NULL, 1, 5)
-  expect_equal(nrow(st$lastDisturbance), 0L)
-  st <- updateLastDisturbance(NULL, appliedRows(integer(0), integer(0), numeric(0)), 1, 5)
-  expect_equal(nrow(st$lastDisturbance), 0L)
-  expect_error(updateLastDisturbance(NULL, data.table(year = 1L, pixelIndex = 1L), 1, 5),
-               "severity")
+test_that("the record keeps each pixel's latest counted year; reading a table twice is harmless", {
+  B <- landscapeB()
+  rec <- updateLastDisturbance(NULL, appliedRows(3, 1, 8000), B, 1)
+  expect_identical(updateLastDisturbance(rec, appliedRows(3, 1, 8000), B, 1), rec)
+  rec2 <- updateLastDisturbance(rec, appliedRows(5, c(1, 9), c(4000, 9000)), B, 1)
+  expect_equal(rec2, data.table(pixelIndex = c(1L, 9L), year = c(3L, 5L)))
+  rec3 <- updateLastDisturbance(rec2, appliedRows(6, 1, 8000), B, 1)
+  expect_equal(rec3, data.table(pixelIndex = c(1L, 9L), year = c(6L, 5L)))
+})
+
+test_that("updateLastDisturbance with NULL or zero rows changes nothing; bad rows stop", {
+  B <- landscapeB()
+  expect_equal(nrow(updateLastDisturbance(NULL, NULL, B, 1)), 0L)
+  expect_equal(nrow(updateLastDisturbance(NULL, appliedRows(integer(0), integer(0), numeric(0)),
+                                          B, 1)), 0L)
+  expect_error(updateLastDisturbance(NULL, data.table(year = 1L, pixelIndex = 1L), B, 1),
+               "removedB")
+  expect_error(updateLastDisturbance(NULL, appliedRows(NA, 1, 10), B, 1), "NA")
+  expect_error(updateLastDisturbance(NULL, appliedRows(1, NA, 10), B, 1), "NA")
+  expect_error(updateLastDisturbance(NULL, appliedRows(1, 17, 10), B, 1), "pixelIndex")
 })

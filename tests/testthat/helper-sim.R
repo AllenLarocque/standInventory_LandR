@@ -32,20 +32,65 @@ makeSim <- function(params = list(), end = 3) {
   )
 }
 
-# Make the module's helper available to unit tests (SpaDES sources R/ itself in a run).
+# Make the module's helpers available to unit tests (SpaDES sources R/ itself in a run).
 local({
   root <- normalizePath(testthat::test_path("..", ".."), mustWork = TRUE)
   source(file.path(root, "R", "buildStandInventoryLandR.R"), local = FALSE)
+  source(file.path(root, "R", "lastDisturbance.R"), local = FALSE)
 })
 
-# Applied disturbance rows (the columns read here: year, pixelIndex, severity).
-appliedRows <- function(year, pixelIndex, severity) {
+# Applied disturbance rows (the columns read here: year, pixelIndex, removedB in g/m2).
+appliedRows <- function(year, pixelIndex, removedB, severity = NA_real_) {
   data.table::data.table(year = as.integer(year), pixelIndex = as.integer(pixelIndex),
-                         severity = as.numeric(severity), stage = "applied")
+                         severity = as.numeric(severity), stage = "applied",
+                         removedB = as.numeric(removedB))
 }
 
-local({
-  root <- normalizePath(testthat::test_path("..", ".."), mustWork = TRUE)
-  f <- file.path(root, "R", "lastDisturbance.R")
-  if (file.exists(f)) source(f, local = FALSE)
-})
+# Total B (g/m2) of each pixel of landscape(): pg 1 = 8000 (pixels 1-8),
+# pg 2 = 9000 (9-12), pg 3 = 0 (13), others 0.
+landscapeB <- function() c(rep(8000, 8), rep(9000, 4), 0, 0, 0, 0)
+
+# A module that writes `rows[[year]]` (or zero rows) into sim$appliedDisturbances
+# at priority 3 each year, as an apply module does after the build at 2.
+writeFakeApply <- function(dir) {
+  dir.create(file.path(dir, "fakeApply"), recursive = TRUE, showWarnings = FALSE)
+  writeLines(c(
+    'defineModule(sim, list(name = "fakeApply", description = "test", keywords = "test",',
+    '  authors = person("A", "B"), childModules = character(0), version = list(fakeApply = "0.0.1"),',
+    '  timeframe = as.POSIXlt(c(NA, NA)), timeunit = "year", citation = list(), documentation = list(),',
+    '  reqdPkgs = list("data.table"),',
+    '  parameters = bindrows(defineParameter("rows", "list", list(), NA, NA, "rows by year")),',
+    '  inputObjects = bindrows(), outputObjects = bindrows(',
+    '    createsOutput("appliedDisturbances", "data.table", "applied rows"))))',
+    'doEvent.fakeApply <- function(sim, eventTime, eventType) {',
+    '  switch(eventType,',
+    '    init = { sim <- scheduleEvent(sim, start(sim), "fakeApply", "apply", eventPriority = 3) },',
+    '    apply = {',
+    '      r <- P(sim)$rows[[as.character(time(sim))]]',
+    '      sim$appliedDisturbances <- if (is.null(r)) r0 else r',
+    '      sim <- scheduleEvent(sim, time(sim) + 1, "fakeApply", "apply", eventPriority = 3)',
+    '    })',
+    '  invisible(sim)',
+    '}',
+    'r0 <- data.table::data.table(year = integer(0), pixelIndex = integer(0), severity = numeric(0),',
+    '  stage = character(0), removedB = numeric(0))'
+  ), file.path(dir, "fakeApply", "fakeApply.R"))
+  dir
+}
+
+# A run of this module with fakeApply writing `rows` (named by year) after each build.
+makeProductionSim <- function(rows, params = list(), end = 4) {
+  mp <- tempfile("mp_")
+  dir.create(mp)
+  file.symlink(normalizePath(testthat::test_path("..", "..")), file.path(mp, "standInventory_LandR"))
+  writeFakeApply(mp)
+  ls <- landscape()
+  SpaDES.core::simInit(
+    times = list(start = 1, end = end),
+    modules = c("standInventory_LandR", "fakeApply"),
+    params = list(standInventory_LandR = params, fakeApply = list(rows = rows),
+                  .globals = list(verbose = FALSE)),
+    paths = list(modulePath = mp, outputPath = tempfile("inv_")),
+    objects = list(cohortData = ls$cohortData, pixelGroupMap = ls$pixelGroupMap)
+  )
+}

@@ -30,9 +30,10 @@ defineModule(sim, list(
     defineParameter("inventoryInterval", "numeric", 1, 1, NA,
                     "Years between builds (the first build is at the start year)."),
     defineParameter("disturbanceSeverityMin", "numeric", 1, 0, 1,
-                    paste("Applied disturbance rows with severity >= this value (in (0, 1])",
-                          "reset a pixel's yearsSinceDisturbance; the default 1 counts",
-                          "stand-replacing disturbances only.")),
+                    paste("A pixel's yearsSinceDisturbance resets in a year when the biomass",
+                          "removed from it that year is at least this share of its total",
+                          "biomass before the disturbance. Must be > 0 and <= 1; the default 1",
+                          "counts stand-replacing disturbances only.")),
     defineParameter(".useCache", "logical", FALSE, NA, NA,
                     "Should caching of events or .inputObjects be used? Not used by events.")
   ),
@@ -45,9 +46,9 @@ defineModule(sim, list(
                  sourceURL = NA),
     expectsInput("appliedDisturbances", "data.table",
                  desc = paste("Optional. The latest year's applied disturbance rows (at least",
-                              "year, pixelIndex and severity), as written by an apply module.",
-                              "Read at each build event to keep each pixel's last disturbance year;",
-                              "when absent, yearsSinceDisturbance stays NA."),
+                              "year, pixelIndex and removedB, g/m2), as written by an apply",
+                              "module. Read every year to keep each pixel's last disturbance",
+                              "year; when absent, yearsSinceDisturbance stays NA."),
                  sourceURL = NA)
   ),
   outputObjects = bindrows(
@@ -65,21 +66,25 @@ doEvent.standInventory_LandR <- function(sim, eventTime, eventType) {
       if (length(sm) != 1L || is.na(sm) || sm <= 0 || sm > 1)
         stop("disturbanceSeverityMin must be in (0, 1], got ", format(sm))
       mod$lastDisturbance <- NULL
-      mod$absorbedYears <- integer(0)
+      mod$pixelB <- NULL
+      mod$recordedYear <- NA_integer_
       iv <- P(sim)$inventoryInterval
       if (length(iv) != 1L || is.na(iv) || iv < 1 || iv != round(iv))
         stop("inventoryInterval must be a whole number >= 1, got ", format(iv))
+      sim <- scheduleEvent(sim, start(sim), "standInventory_LandR", "recordDisturbance",
+                           eventPriority = P(sim)$inventoryPriority)
       sim <- scheduleEvent(sim, start(sim), "standInventory_LandR", "build",
+                           eventPriority = P(sim)$inventoryPriority)
+    },
+    recordDisturbance = {
+      sim <- RecordDisturbance(sim)
+      sim <- scheduleEvent(sim, time(sim) + 1, "standInventory_LandR", "recordDisturbance",
                            eventPriority = P(sim)$inventoryPriority)
     },
     build = {
       if (time(sim) != round(time(sim)))
         stop("time(sim) must be a whole number at a build event, got ", format(time(sim)))
-      st <- updateLastDisturbance(mod$lastDisturbance, sim$appliedDisturbances,
-                                  P(sim)$disturbanceSeverityMin, time(sim),
-                                  absorbedYears = mod$absorbedYears)
-      mod$lastDisturbance <- st$lastDisturbance
-      mod$absorbedYears <- st$absorbedYears
+      sim <- RecordDisturbance(sim)  # a no-op when this year's recordDisturbance ran first
       sim$standInventory <- buildStandInventoryLandR(sim$cohortData, sim$pixelGroupMap,
                                                      time(sim),
                                                      lastDisturbance = mod$lastDisturbance)
@@ -90,4 +95,30 @@ doEvent.standInventory_LandR <- function(sim, eventTime, eventType) {
     warning(noEventWarning(sim))
   )
   return(invisible(sim))
+}
+
+# Updates the module's record of each pixel's last disturbance year from
+# sim$appliedDisturbances, once per year (the build and recordDisturbance events
+# share a priority, so either may come first). Rows of earlier years are judged
+# against the pixel biomass kept at the previous call (taken before that year's
+# apply step), rows of this year against the biomass now; later rows are left.
+RecordDisturbance <- function(sim) {
+  yr <- as.integer(time(sim))
+  if (identical(mod$recordedYear, yr)) return(invisible(sim))
+  bNow <- pixelBiomass(sim$cohortData, sim$pixelGroupMap)
+  a <- sim$appliedDisturbances
+  if (!is.null(a) && NROW(a) > 0L) {
+    a <- data.table::as.data.table(a)
+    if (!"year" %in% names(a)) stop("appliedDisturbances lacks column(s): year")
+    sev <- P(sim)$disturbanceSeverityMin
+    bPrev <- if (is.null(mod$pixelB)) bNow else mod$pixelB
+    ay <- as.integer(a$year)
+    mod$lastDisturbance <- updateLastDisturbance(mod$lastDisturbance, a[is.na(ay) | ay < yr],
+                                                 bPrev, sev)
+    mod$lastDisturbance <- updateLastDisturbance(mod$lastDisturbance, a[!is.na(ay) & ay == yr],
+                                                 bNow, sev)
+  }
+  mod$pixelB <- bNow
+  mod$recordedYear <- yr
+  invisible(sim)
 }
