@@ -128,3 +128,17 @@ test_that("a non-function standClassifier stops; NULL keeps classifyStandsLandR 
   cols <- setdiff(names(expected), "yearsSinceDisturbance")
   expect_identical(sim$standInventory[, ..cols], expected[, ..cols])
 })
+
+test_that("a classifier leaving curveID NA or blank on a plannable pixel stops", {
+  f <- function(inv, cd, pgm) { inv[, `:=`(stratum = "a", curveID = "a")]; inv[pixelIndex %in% c(2L, 3L), curveID := NA_character_]; inv[] }
+  expect_error(spades(simWithClassifier(f), debug = FALSE), "NA or blank on 2 pixel.*pixelIndex 2, 3")
+  g <- function(inv, cd, pgm) { inv[, `:=`(stratum = "a", curveID = "a")]; inv[pixelIndex == 4L, curveID := " "]; inv[] }
+  expect_error(spades(simWithClassifier(g), debug = FALSE), "NA or blank on 1 pixel")
+})
+
+test_that("the build logs which classifier is in use", {
+  expect_message(spades(simWithClassifier(toyClassifier), debug = FALSE), "supplied standClassifier")
+  expect_message(spades(simWithClassifier(NULL), debug = FALSE), "LandR rule")
+  msgs <- testthat::capture_messages(spades(simWithClassifier(toyClassifier), debug = FALSE))
+  expect_equal(sum(grepl("classifying stands", msgs)), 1L)
+})

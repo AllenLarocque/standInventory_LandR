@@ -77,7 +77,9 @@ defineModule(sim, list(
                               "standClassifier(standInventory, cohortData, pixelGroupMap) that",
                               "returns the same inventory (same rows, same order, every column",
                               "unchanged) with stratum and curveID filled (character). The result",
-                              "is validated. When NULL, classifyStandsLandR() is used."),
+                              "is validated; every pixel with age and leadingSpecies needs a non-blank curveID.",
+                              "It must not modify cohortData or pixelGroupMap in place (they are",
+                              "the simulation's own objects). When NULL, classifyStandsLandR() is used."),
                  sourceURL = NA),
     expectsInput("appliedDisturbances", "data.table",
                  desc = paste("Optional. The latest year's applied disturbance rows (at least",
@@ -108,6 +110,7 @@ doEvent.standInventory_LandR <- function(sim, eventTime, eventType) {
           bins[1] < 0 || bins[1] >= bins[2] || bins[2] > 1)
         stop("siteQualityBins must be two numbers with 0 <= first < second <= 1, got ", paste(format(bins), collapse = ", "))
       mod$lastDisturbance <- NULL
+      mod$classifierAnnounced <- FALSE
       mod$pixelBSnapshot <- NULL
       mod$recordedYear <- NA_integer_
       iv <- P(sim)$inventoryInterval
@@ -131,6 +134,12 @@ doEvent.standInventory_LandR <- function(sim, eventTime, eventType) {
                                                      time(sim),
                                                      lastDisturbance = mod$lastDisturbance)
       if (isTRUE(P(sim)$classifyStands)) {
+        if (!isTRUE(mod$classifierAnnounced)) {
+          message("standInventory_LandR: classifying stands with the ",
+                  if (is.null(sim$standClassifier)) "LandR rule (integrationSchemas::classifyStandsLandR)"
+                  else "supplied standClassifier")
+          mod$classifierAnnounced <- TRUE
+        }
         if (!is.null(sim$standClassifier)) {
           if (!is.function(sim$standClassifier))
             stop("standInventory_LandR: standClassifier must be a function, got ",

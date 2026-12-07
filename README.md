@@ -73,7 +73,7 @@ in the run.
 
 With `classifyStands = TRUE`, another module may put a function in `sim$standClassifier` (input, class `function`, default NULL):
 
-`standClassifier(standInventory, cohortData, pixelGroupMap)` returns the same inventory with `stratum` and `curveID` filled (character). Same rows in the same order, every other column unchanged. The result must pass `integrationSchemas::validateStandInventory()`; otherwise the build stops with a message naming what is wrong. When NULL, `classifyStandsLandR()` with `siteQualityBins` is used, which needs `speciesEcoregion` (not needed when a classifier is supplied).
+`standClassifier(standInventory, cohortData, pixelGroupMap)` returns the same inventory with `stratum` and `curveID` filled (character). Same rows in the same order, every other column unchanged. Every pixel with `age` and `leadingSpecies` must get a non-NA, non-blank `curveID`. The classifier must not modify `cohortData` or `pixelGroupMap` in place (they are the simulation's own objects). The result must pass `integrationSchemas::validateStandInventory()`; otherwise the build stops with a message naming what is wrong. The first build logs which classifier is in use. When NULL, `classifyStandsLandR()` with `siteQualityBins` is used, which needs `speciesEcoregion` (not needed when a classifier is supplied).
 
 ## Parameters
 
