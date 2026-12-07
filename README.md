@@ -69,6 +69,12 @@ build year.
 The module loads after `Biomass_borealDataPrep` and `Biomass_core` when they are
 in the run.
 
+## Supplied classifier
+
+With `classifyStands = TRUE`, another module may put a function in `sim$standClassifier` (input, class `function`, default NULL):
+
+`standClassifier(standInventory, cohortData, pixelGroupMap)` returns the same inventory with `stratum` and `curveID` filled (character). Same rows in the same order, every other column unchanged. The result must pass `integrationSchemas::validateStandInventory()`; otherwise the build stops with a message naming what is wrong. When NULL, `classifyStandsLandR()` with `siteQualityBins` is used, which needs `speciesEcoregion` (not needed when a classifier is supplied).
+
 ## Parameters
 
 | Parameter | Default | Meaning |
@@ -78,7 +84,7 @@ in the run.
 | `standReplacingTypes` | `character(0)` | disturbance types whose rows reset `yearsSinceDisturbance` by their `severity` (see above) |
 | `disturbanceSeverityMin` | 1 | share of a pixel's biomass that must be removed in one year to reset its `yearsSinceDisturbance`; must be > 0 and <= 1 |
 | `classifyStands` | FALSE | TRUE fills `stratum` and `curveID` (needs the `speciesEcoregion` input); FALSE leaves them NA and does not read `speciesEcoregion`, as before version 0.2.0 |
-| `siteQualityBins` | `c(0.33, 0.67)` | cohort maxANPP as a share of the species' largest maxANPP: `low` below the first, `med` below the second, else `high`; only used when `classifyStands` is TRUE |
+| `siteQualityBins` | `c(0.33, 0.67)` | cohort maxANPP as a share of the species' largest maxANPP: `low` below the first, `med` below the second, else `high`; only used when `classifyStands` is TRUE and no `standClassifier` is supplied |
 | `.useCache` | FALSE | not used by events |
 
 ## Tests
