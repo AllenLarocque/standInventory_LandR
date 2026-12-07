@@ -93,8 +93,9 @@ doEvent.standInventory_LandR <- function(sim, eventTime, eventType) {
       if (!is.logical(P(sim)$classifyStands) || length(P(sim)$classifyStands) != 1L ||
           is.na(P(sim)$classifyStands))
         stop("classifyStands must be TRUE or FALSE")
-      if (length(bins) != 2L || anyNA(bins) || bins[1] >= bins[2])
-        stop("siteQualityBins must be two increasing numbers, got ", paste(format(bins), collapse = ", "))
+      if (!is.numeric(bins) || length(bins) != 2L || !all(is.finite(bins)) ||
+          bins[1] < 0 || bins[1] >= bins[2] || bins[2] > 1)
+        stop("siteQualityBins must be two numbers with 0 <= first < second <= 1, got ", paste(format(bins), collapse = ", "))
       mod$lastDisturbance <- NULL
       mod$pixelBSnapshot <- NULL
       mod$recordedYear <- NA_integer_

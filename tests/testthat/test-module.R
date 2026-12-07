@@ -53,7 +53,7 @@ test_that("defaults: the pre-existing columns equal a fixed table and stratum an
   expected <- data.table(
     pixelIndex = 1:13, standID = c(rep(1L, 8), rep(2L, 4), 3L), year = 3L,
     age = c(rep(52.5, 8), rep(100, 4), NA), leadingSpecies = c(rep("Pinu_con", 12), NA),
-    stratum = c(rep("Pinu_con|high|1_01", 12), NA), curveID = c(rep("Pinu_con|high|1_01", 12), NA),
+    stratum = c(rep("Pinu_con|med|1_01", 12), NA), curveID = c(rep("Pinu_con|med|1_01", 12), NA),
     volume = NA_real_)
   cols <- setdiff(names(sim$standInventory), "yearsSinceDisturbance")
   expect_equal(sim$standInventory[, ..cols], expected[, ..cols])

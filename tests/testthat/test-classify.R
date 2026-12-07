@@ -8,7 +8,7 @@ test_that("curveID and stratum equal classifyStandsLandR() on the same inputs", 
                                                       ls$pixelGroupMap)
   cols <- setdiff(names(expected), "yearsSinceDisturbance")
   expect_identical(sim$standInventory[, ..cols], expected[, ..cols])
-  expect_equal(unique(sim$standInventory[pixelIndex %in% 1:8, curveID]), "Pinu_con|high|1_01")
+  expect_equal(unique(sim$standInventory[pixelIndex %in% 1:8, curveID]), "Pinu_con|med|1_01")
 })
 
 test_that("NA leadingSpecies gives NA curveID and stratum", {
@@ -18,9 +18,11 @@ test_that("NA leadingSpecies gives NA curveID and stratum", {
 })
 
 test_that("siteQualityBins changes the site quality", {
-  # Pinu_con ratio is 1: high under any bins; bins above 1 make it low/med
-  sim <- spades(makeSim(list(siteQualityBins = c(1.5, 2))), debug = FALSE)
+  # Pinu_con's ratio in 1_01 is 0.5
+  sim <- spades(makeSim(list(siteQualityBins = c(0.6, 0.9))), debug = FALSE)
   expect_equal(unique(sim$standInventory[pixelIndex == 1, curveID]), "Pinu_con|low|1_01")
+  sim <- spades(makeSim(list(siteQualityBins = c(0.1, 0.4))), debug = FALSE)
+  expect_equal(unique(sim$standInventory[pixelIndex == 1, curveID]), "Pinu_con|high|1_01")
 })
 
 test_that("classifyStands = FALSE is identical to buildStandInventoryLandR() alone", {
@@ -44,5 +46,11 @@ test_that("a missing speciesEcoregion stops when classifyStands is TRUE only", {
 test_that("bad classifyStands or siteQualityBins stop in init", {
   expect_error(spades(makeSim(list(siteQualityBins = c(0.7, 0.3))), debug = FALSE), "siteQualityBins")
   expect_error(spades(makeSim(list(siteQualityBins = 0.5)), debug = FALSE), "siteQualityBins")
+  expect_error(spades(makeSim(list(siteQualityBins = c("0.2", "0.8"))), debug = FALSE), "siteQualityBins")
+  expect_error(spades(makeSim(list(siteQualityBins = c("2e-1", "8e-1"))), debug = FALSE), "siteQualityBins")
+  expect_error(spades(makeSim(list(siteQualityBins = c(-0.1, 0.5))), debug = FALSE), "siteQualityBins")
+  expect_error(spades(makeSim(list(siteQualityBins = c(0.5, 1.5))), debug = FALSE), "siteQualityBins")
+  expect_error(spades(makeSim(list(siteQualityBins = c(0.5, Inf))), debug = FALSE), "siteQualityBins")
+  expect_error(spades(makeSim(list(siteQualityBins = c(0.5, NA))), debug = FALSE), "siteQualityBins")
   expect_error(spades(makeSim(list(classifyStands = NA)), debug = FALSE), "classifyStands")
 })

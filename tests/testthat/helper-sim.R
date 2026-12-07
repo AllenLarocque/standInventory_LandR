@@ -12,11 +12,12 @@ landscape <- function() {
     age = c(60L, 30L, 100L, 20L),
     B = c(6000L, 2000L, 9000L, 0L)
   )
-  # maxANPP: Pinu_con 100 in 1_01 (ceiling 100 over 1_01/1_02), Pice_gla 50 (ceiling 100)
+  # maxANPP: Pinu_con 50 in 1_01 and 100 in 1_02 (ratio 0.5 in 1_01: "med" at the default bins)
   speciesEcoregion <- data.table::data.table(
-    ecoregionGroup = factor(c("1_01", "1_01", "1_02"), levels = c("1_01", "1_02")),
-    speciesCode = factor(c("Pinu_con", "Pice_gla", "Pice_gla"), levels = c("Pinu_con", "Pice_gla")),
-    maxANPP = c(100L, 50L, 100L))
+    ecoregionGroup = factor(c("1_01", "1_01", "1_02", "1_02"), levels = c("1_01", "1_02")),
+    speciesCode = factor(c("Pinu_con", "Pice_gla", "Pinu_con", "Pice_gla"),
+                         levels = c("Pinu_con", "Pice_gla")),
+    maxANPP = c(50L, 50L, 100L, 100L))
   list(pixelGroupMap = pixelGroupMap, cohortData = cohortData,
        speciesEcoregion = speciesEcoregion)
 }
