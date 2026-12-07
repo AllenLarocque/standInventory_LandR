@@ -20,7 +20,7 @@ no row. The result is validated with `integrationSchemas::validateStandInventory
 | `age` | biomass-weighted age, `sum(B * age) / sum(B)` over the group's cohorts (unrounded); NA when `sum(B) == 0` |
 | `yearsSinceDisturbance` | build year minus the pixel's last counted disturbance year (integer); NA when none has been recorded since the run started (see below) |
 | `leadingSpecies` | species with the largest summed `B` in the group; ties go to the first code in C-locale order (no random numbers; factor `speciesCode` is read as its character codes); NA when `sum(B) == 0` |
-| `stratum`, `curveID` | when `classifyStands` is TRUE (default): `speciesCode\|siteQuality\|ecoregion` of the leading species' largest cohort in the pixel group, from `integrationSchemas::classifyStandsLandR()` (needs `sim$speciesEcoregion`); NA where `age` or `leadingSpecies` is NA, and always NA with `classifyStands = FALSE` |
+| `stratum`, `curveID` | when `classifyStands` is TRUE: `speciesCode\|siteQuality\|ecoregion` of the leading species' largest cohort in the pixel group, from `integrationSchemas::classifyStandsLandR()` (needs `sim$speciesEcoregion`); NA where `age` or `leadingSpecies` is NA, and always NA with `classifyStands = FALSE` (default) |
 | `volume` | NA |
 
 ### Years since disturbance
@@ -77,8 +77,8 @@ in the run.
 | `inventoryInterval` | 1 | years between builds |
 | `standReplacingTypes` | `character(0)` | disturbance types whose rows reset `yearsSinceDisturbance` by their `severity` (see above) |
 | `disturbanceSeverityMin` | 1 | share of a pixel's biomass that must be removed in one year to reset its `yearsSinceDisturbance`; must be > 0 and <= 1 |
-| `classifyStands` | TRUE | fill `stratum` and `curveID` (needs the `speciesEcoregion` input); FALSE leaves them NA |
-| `siteQualityBins` | `c(0.33, 0.67)` | cohort maxANPP as a share of the species' largest maxANPP: `low` below the first, `med` below the second, else `high` |
+| `classifyStands` | FALSE | TRUE fills `stratum` and `curveID` (needs the `speciesEcoregion` input); FALSE leaves them NA and does not read `speciesEcoregion`, as before version 0.2.0 |
+| `siteQualityBins` | `c(0.33, 0.67)` | cohort maxANPP as a share of the species' largest maxANPP: `low` below the first, `med` below the second, else `high`; only used when `classifyStands` is TRUE |
 | `.useCache` | FALSE | not used by events |
 
 ## Tests

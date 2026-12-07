@@ -48,8 +48,19 @@ stepRun <- function(applied, params = list(), end = 4) {
 ysd <- function(invs, pix) vapply(invs, function(i) i[pixelIndex == pix, yearsSinceDisturbance],
                                   integer(1))
 
-test_that("defaults: the pre-existing columns equal a fixed table and stratum and curveID are filled", {
+test_that("defaults: the columns equal a fixed table, with stratum and curveID NA", {
   sim <- spades(makeSim(), debug = FALSE)
+  expected <- data.table(
+    pixelIndex = 1:13, standID = c(rep(1L, 8), rep(2L, 4), 3L), year = 3L,
+    age = c(rep(52.5, 8), rep(100, 4), NA), leadingSpecies = c(rep("Pinu_con", 12), NA),
+    stratum = NA_character_, curveID = NA_character_, volume = NA_real_)
+  cols <- setdiff(names(sim$standInventory), "yearsSinceDisturbance")
+  expect_equal(sim$standInventory[, ..cols], expected[, ..cols])
+  expect_true(all(is.na(sim$standInventory$yearsSinceDisturbance)))
+})
+
+test_that("classifyStands = TRUE: the same table with stratum and curveID filled", {
+  sim <- spades(makeSim(list(classifyStands = TRUE)), debug = FALSE)
   expected <- data.table(
     pixelIndex = 1:13, standID = c(rep(1L, 8), rep(2L, 4), 3L), year = 3L,
     age = c(rep(52.5, 8), rep(100, 4), NA), leadingSpecies = c(rep("Pinu_con", 12), NA),
