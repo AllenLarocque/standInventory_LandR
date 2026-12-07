@@ -6,8 +6,9 @@ defineModule(sim, list(
     "pixelGroupMap, and the applied disturbance rows, at each build event",
     "(every inventoryInterval years), before",
     "harvest planners run, in the standInventory schema of integrationSchemas.",
-    "It also fills the stand's stratum and curveID (speciesCode|siteQuality|ecoregion",
-    "of the leading species' largest cohort) with integrationSchemas::classifyStandsLandR()."
+    "With classifyStands = TRUE it also fills the stand's stratum and curveID",
+    "(speciesCode|siteQuality|ecoregion of the leading species' largest cohort) with",
+    "integrationSchemas::classifyStandsLandR(); by default both stay NA."
   ),
   keywords = c("stand inventory", "LandR", "cohorts", "harvest planning"),
   authors = c(
@@ -15,7 +16,7 @@ defineModule(sim, list(
            email = "38874024+AllenLarocque@users.noreply.github.com")
   ),
   childModules = character(0),
-  version = list(standInventory_LandR = "0.2.0"),
+  version = list(standInventory_LandR = "0.3.0"),
   spatialExtent = terra::ext(rep(0, 4)),
   timeframe = as.POSIXlt(c(NA, NA)),
   timeunit = "year",
@@ -24,7 +25,7 @@ defineModule(sim, list(
   # init after the LandR modules that make cohortData and pixelGroupMap.
   loadOrder = list(after = c("Biomass_borealDataPrep", "Biomass_core")),
   reqdPkgs = list("data.table", "terra", "SpaDES.core",
-                  "AllenLarocque/integrationSchemas@bae4783faeea98661b6e121f15d5a71e910a0be8 (>= 0.4.1)"),
+                  "AllenLarocque/integrationSchemas@01338509071db53fe0e07d57b9ca8772f06f9ada (>= 0.4.2)"),
   parameters = bindrows(
     defineParameter("inventoryPriority", "numeric", 2, NA, NA,
                     paste("Event priority of the yearly build event. It must run before",
@@ -43,11 +44,12 @@ defineModule(sim, list(
                           "remove every cohort of a pixel after that year's growth and",
                           "mortality, when the removed biomass can be less than the",
                           "biomass at the inventory. Default: none.")),
-    defineParameter("classifyStands", "logical", TRUE, NA, NA,
-                    paste("Fill the inventory's stratum and curveID with",
+    defineParameter("classifyStands", "logical", FALSE, NA, NA,
+                    paste("TRUE fills the inventory's stratum and curveID with",
                           "integrationSchemas::classifyStandsLandR() (NA where age or",
-                          "leadingSpecies is NA). Needs speciesEcoregion. FALSE leaves both",
-                          "columns NA, as before version 0.2.0.")),
+                          "leadingSpecies is NA) and needs speciesEcoregion. The default",
+                          "FALSE leaves both columns NA and does not read speciesEcoregion,",
+                          "so the inventory is the same as before version 0.2.0.")),
     defineParameter("siteQualityBins", "numeric", c(0.33, 0.67), 0, 1,
                     paste("Two increasing thresholds for the site quality of a cohort: its",
                           "speciesEcoregion maxANPP as a share of the species' largest maxANPP",
