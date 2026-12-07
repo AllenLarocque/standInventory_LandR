@@ -12,7 +12,13 @@ landscape <- function() {
     age = c(60L, 30L, 100L, 20L),
     B = c(6000L, 2000L, 9000L, 0L)
   )
-  list(pixelGroupMap = pixelGroupMap, cohortData = cohortData)
+  # maxANPP: Pinu_con 100 in 1_01 (ceiling 100 over 1_01/1_02), Pice_gla 50 (ceiling 100)
+  speciesEcoregion <- data.table::data.table(
+    ecoregionGroup = factor(c("1_01", "1_01", "1_02"), levels = c("1_01", "1_02")),
+    speciesCode = factor(c("Pinu_con", "Pice_gla", "Pice_gla"), levels = c("Pinu_con", "Pice_gla")),
+    maxANPP = c(100L, 50L, 100L))
+  list(pixelGroupMap = pixelGroupMap, cohortData = cohortData,
+       speciesEcoregion = speciesEcoregion)
 }
 
 moduleParent <- function() {
@@ -28,7 +34,8 @@ makeSim <- function(params = list(), end = 3) {
     modules = "standInventory_LandR",
     params = list(standInventory_LandR = params, .globals = list(verbose = FALSE)),
     paths = list(modulePath = moduleParent(), outputPath = tempfile("inv_")),
-    objects = list(cohortData = ls$cohortData, pixelGroupMap = ls$pixelGroupMap)
+    objects = list(cohortData = ls$cohortData, pixelGroupMap = ls$pixelGroupMap,
+                   speciesEcoregion = ls$speciesEcoregion)
   )
 }
 
@@ -91,6 +98,7 @@ makeProductionSim <- function(rows, params = list(), end = 4) {
     params = list(standInventory_LandR = params, fakeApply = list(rows = rows),
                   .globals = list(verbose = FALSE)),
     paths = list(modulePath = mp, outputPath = tempfile("inv_")),
-    objects = list(cohortData = ls$cohortData, pixelGroupMap = ls$pixelGroupMap)
+    objects = list(cohortData = ls$cohortData, pixelGroupMap = ls$pixelGroupMap,
+                   speciesEcoregion = ls$speciesEcoregion)
   )
 }
